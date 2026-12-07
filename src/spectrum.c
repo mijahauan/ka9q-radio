@@ -43,8 +43,14 @@ int demod_spectrum(void *arg){
 
   // Parameters set by system input side
   assert(Blocktime != 0);
-  int const prio = chan->prio >= 10 ? chan->prio - 10 : 0; // don't let it go negative
-  realtime(prio); // Drop below demods
+  // Drop below the demods.  A channel's prio is at most DEFAULT_PRIO (1), so
+  // prio - 10 would be 0 or less, and realtime(0) does nothing: the thread keeps
+  // the SCHED_FIFO it inherited and runs its big FFTs level with the demods,
+  // which then fall behind and drop blocks.  Use the normal scheduler instead.
+  if(chan->prio > 10)
+    realtime(chan->prio - 10);
+  else
+    norealtime();
   chan->status.output_interval = 0; // No automatic status updates
   chan->status.output_timer = 0; // No automatic status updates
   chan->output.silent = true; // we don't send anything there
